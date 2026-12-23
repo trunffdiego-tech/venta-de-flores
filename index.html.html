@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo Digital | Sitio Web Autónomo</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Animaciones suaves */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        /* Ocultar scrollbar en tabs horizontales móviles */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Capas explícitas del carrito y modales (hijos directos de body) */
+        #cart-overlay {
+            z-index: 9998;
+            background-color: rgba(15, 23, 42, 0.55);
+            backdrop-filter: none;
+        }
+        #cart-drawer {
+            z-index: 9999;
+            background-color: #ffffff;
+            backdrop-filter: none;
+            opacity: 1;
+        }
+        .modal-backdrop {
+            z-index: 9990;
+            background-color: rgba(15, 23, 42, 0.6);
+        }
+        .modal-card {
+            z-index: 9991;
+            background-color: #ffffff;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Notificación Toast -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] hidden bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2 transition-all duration-300">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-message">Acción completada</span>
+    </div>
+
+    <!-- Barra de Navegación Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo / Nombre de la Tienda -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm">
+                        <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Catálogo Digital</h1>
+                        <p class="text-[11px] text-slate-500 hidden sm:block">Web autónoma • Precios y pedidos por WhatsApp</p>
+                    </div>
+                </div>
+
+                <!-- Controles Principales -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button id="admin-toggle-btn" onclick="toggleAdminMode()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                        <span>Administrar</span>
+                    </button>
+
+                    <button onclick="toggleCart(true)" class="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer">
+                        <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Carrito</span>
+                        <span id="cart-badge" class="bg-white text-emerald-700 text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Administración (visible solo en modo Administrar) -->
+            <div id="admin-toolbar" class="hidden mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-900">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-amber-700"></i>
+                    <span>Modo Administrar activo: edita o elimina productos directamente.</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openProductModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nuevo producto
+                    </button>
+                    <button onclick="openManageListModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer">
+                        <i data-lucide="list" class="w-3.5 h-3.5"></i> Lista de gestión
+                    </button>
+                    <button onclick="requestClearCatalog()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 cursor-pointer">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Vaciar catálogo
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pestañas de Vista -->
+            <div class="flex gap-2 pb-3 pt-1 overflow-x-auto no-scrollbar">
+                <button id="tab-products" onclick="switchTab('products')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap bg-slate-900 text-white shadow-sm cursor-pointer">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                    Catálogo Interactivo
+                </button>
+                <button id="tab-canva" onclick="switchTab('canva')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    Catálogo Canva
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ================= SECCIÓN 1: CATÁLOGO INTERACTIVO ================= -->
+        <section id="section-products" class="animate-fade-in">
+            <div class="bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl p-6 sm:p-8 text-white mb-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <span class="inline-block px-3 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-full text-xs font-medium mb-2">
+                        Sitio Web Propio • Sin Google Sites
+                    </span>
+                    <h2 class="text-xl sm:text-2xl font-bold mb-1">Explora nuestros productos y precios</h2>
+                    <p class="text-slate-300 text-sm max-w-xl">
+                        Agrega los artículos que te interesen al carrito y envía tu pedido directamente por WhatsApp.
+                    </p>
+                </div>
+                <button onclick="switchTab('canva')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    Ver versión Canva
+                </button>
+            </div>
+
+            <!-- Barra de Búsqueda y Filtros -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6 flex flex-col lg:flex-row gap-4 justify-between items-stretch lg:items-center">
+                <div class="relative flex-grow max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="renderProducts()" placeholder="Buscar producto por nombre o descripción..."
+                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all">
+                </div>
+
+                <div id="category-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+                    <!-- Categorías renderizadas por JS -->
+                </div>
+            </div>
+
+            <div class="flex justify-between items-center mb-4">
+                <p id="products-count" class="text-xs sm:text-sm text-slate-500 font-medium">Mostrando productos...</p>
+                <button onclick="openProductModal()" class="text-xs sm:text-sm font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Agregar producto
+                </button>
+            </div>
+
+            <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                <!-- Productos inyectados por JS -->
+            </div>
+
+            <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
+                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="search-x" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-base font-semibold text-slate-800">No encontramos productos</h3>
+                <p class="text-sm text-slate-500 mt-1 mb-4">Intenta cambiar el filtro o buscar con otra palabra.</p>
+                <button onclick="resetFilters()" class="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-medium hover:bg-slate-800 transition-colors cursor-pointer">
+                    Ver todos los productos
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= SECCIÓN 2: CATÁLOGO INCRUSTADO DE CANVA ================= -->
+        <section id="section-canva" class="hidden animate-fade-in">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-50/70">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="palette" class="w-5 h-5 text-emerald-600"></i>
+                            Catálogo Visual en Canva
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                            Pega tu enlace de inserción de Canva o el código <code>&lt;iframe&gt;</code> completo para cargarlo en vivo.
+                        </p>
+                    </div>
+                    <button onclick="toggleCanvaInstructions()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors self-start lg:self-auto cursor-pointer">
+                        <i data-lucide="help-circle" class="w-4 h-4 text-emerald-600"></i>
+                        Instrucciones rápidas
+                    </button>
+                </div>
+
+                <div id="canva-instructions" class="hidden bg-emerald-50/70 border-b border-emerald-100 p-5 text-sm text-slate-700">
+                    <h3 class="font-semibold text-emerald-900 mb-2">Cómo incrustar tu diseño de Canva:</h3>
+                    <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm">
+                        <li>En Canva, haz clic en <strong>Compartir → Más → Insertar</strong>.</li>
+                        <li>Copia el enlace de inserción o el código <code>&lt;iframe&gt;</code> completo.</li>
+                        <li>Pégalo abajo y haz clic en <strong>Cargar en vivo</strong>. Se guardará en tu navegador.</li>
+                    </ol>
+                </div>
+
+                <div class="p-4 sm:p-5 border-b border-slate-200 bg-white flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-grow">
+                        <i data-lucide="link" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="canva-url-input"
+                            placeholder="Pega enlace de Canva (.../view?embed) o código <iframe> completo..."
+                            class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <button onclick="updateCanvaEmbed()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-semibold transition-colors whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer">
+                        <i data-lucide="play" class="w-4 h-4"></i>
+                        Cargar en vivo
+                    </button>
+                </div>
+
+                <div class="p-4 sm:p-6 bg-slate-100">
+                    <div class="relative w-full overflow-hidden rounded-xl shadow-md bg-white border border-slate-200" style="padding-top: 56.25%;">
+                        <iframe id="canva-iframe"
+                            loading="lazy"
+                            class="absolute top-0 left-0 w-full h-full border-0 hidden"
+                            allowfullscreen="allowfullscreen"
+                            allow="fullscreen"
+                            src="">
+                        </iframe>
+
+                        <div id="canva-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-50 to-slate-100">
+                            <div class="w-16 h-16 rounded-2xl bg-white shadow-sm border border-slate-200 flex items-center justify-center mb-4 text-emerald-600">
+                                <i data-lucide="presentation" class="w-8 h-8"></i>
+                            </div>
+                            <h3 class="text-lg font-bold text-slate-800 mb-1">Tu Catálogo de Canva aparecerá aquí</h3>
+                            <p class="text-sm text-slate-500 max-w-md mb-5">
+                                Pega tu enlace o código <code>&lt;iframe&gt;</code> arriba y presiona <strong>Cargar en vivo</strong>.
+                            </p>
+                            <button onclick="switchTab('products')" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition-colors cursor-pointer">
+                                Ir al catálogo interactivo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección discreta de publicación web real (sin Google Sites) -->
+        <section class="mt-8 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 text-xs sm:text-sm text-slate-600 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+                <i data-lucide="globe" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                <div>
+                    <span class="font-semibold text-slate-800">Publicación como sitio web real (sin Google Sites):</span>
+                    Abre este archivo <code>catalogo_ventas.html</code> localmente en tu navegador o súbelo gratis como sitio estático en <strong>GitHub Pages</strong>, <strong>Netlify Drop</strong> o <strong>Vercel</strong>.
+                </div>
+            </div>
+            <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg self-start md:self-auto shrink-0">
+                100% HTML + JS autónomo
+            </span>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs sm:text-sm text-slate-500">
+            <p>© 2026 Catálogo Digital. Sitio web independiente.</p>
+            <div class="flex items-center gap-4">
+                <button onclick="openManageListModal()" class="text-slate-600 hover:text-slate-900 font-medium flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="list" class="w-4 h-4"></i>
+                    Gestionar productos
+                </button>
+                <button onclick="openSettingsModal()" class="text-slate-600 hover:text-emerald-600 font-medium flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    Configurar WhatsApp
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ================= CARRITO LATERAL (HIJOS DIRECTOS DE BODY) ================= -->
+    <div id="cart-overlay" onclick="toggleCart(false)" class="fixed inset-0 hidden transition-opacity"></div>
+
+    <aside id="cart-drawer" class="fixed top-0 right-0 h-full w-full max-w-md shadow-2xl border-l border-slate-200 flex flex-col translate-x-full transition-transform duration-300">
+        <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
+            <div class="flex items-center gap-2">
+                <i data-lucide="shopping-cart" class="w-5 h-5 text-emerald-600"></i>
+                <h3 class="text-lg font-bold text-slate-900">Tu Carrito</h3>
+            </div>
+            <button onclick="toggleCart(false)" class="text-slate-500 hover:text-slate-900 p-1.5 rounded-lg hover:bg-slate-200/70 cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div id="cart-items" class="flex-grow overflow-y-auto p-5 space-y-3 bg-white">
+            <!-- Artículos del carrito -->
+        </div>
+
+        <div class="p-5 border-t border-slate-200 bg-slate-50 space-y-3 shrink-0">
+            <div class="flex justify-between items-center text-sm text-slate-600">
+                <span>Subtotal</span>
+                <span id="cart-subtotal" class="font-semibold text-slate-800">$0</span>
+            </div>
+            <div class="flex justify-between items-center text-base font-bold text-slate-900">
+                <span>Total estimado</span>
+                <span id="cart-total" class="text-emerald-700">$0</span>
+            </div>
+            <button onclick="sendWhatsAppCart()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                Enviar pedido por WhatsApp
+            </button>
+            <button onclick="clearCart()" class="w-full py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-medium text-xs transition-colors cursor-pointer">
+                Vaciar carrito
+            </button>
+        </div>
+    </aside>
+
+    <!-- ================= MODAL: AGREGAR / EDITAR PRODUCTO ================= -->
+    <div id="product-modal" class="fixed inset-0 hidden modal-backdrop flex items-center justify-center p-4">
+        <div class="modal-card rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-fade-in border border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">Agregar Producto</h3>
+                <button onclick="closeProductModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="product-form" onsubmit="saveProduct(event)" class="p-6 space-y-4">
+                <input type="hidden" id="prod-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre *</label>
+                    <input type="text" id="prod-name" required placeholder="Ej: Ramo de Rosas Rojas"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Precio ($) *</label>
+                        <input type="number" id="prod-price" required min="0" step="0.01" placeholder="25000"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Categoría *</label>
+                        <select id="prod-category" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Novedades">Novedades</option>
+                            <option value="Flores">Flores</option>
+                            <option value="Accesorios">Accesorios</option>
+                            <option value="Ofertas">Ofertas</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">URL de imagen (opcional)</label>
+                    <input type="url" id="prod-image" placeholder="https://placehold.co/600x400/ecfdf5/065f46?text=Producto"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción</label>
+                    <textarea id="prod-desc" rows="3" placeholder="Detalles, tamaños o disponibilidad..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeProductModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 cursor-pointer">
+                        Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: LISTA DE GESTIÓN DE PRODUCTOS ================= -->
+    <div id="manage-list-modal" class="fixed inset-0 hidden modal-backdrop flex items-center justify-center p-4">
+        <div class="modal-card rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-fade-in border border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h3 class="text-lg font-bold text-slate-900">Lista de Gestión de Productos</h3>
+                <button onclick="closeManageListModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="manage-list-body" class="p-5 overflow-y-auto space-y-2.5 flex-grow">
+                <!-- Filas generadas por JS -->
+            </div>
+            <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-2">
+                <button onclick="requestClearCatalog()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i> Vaciar catálogo
+                </button>
+                <button onclick="closeManageListModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: CONFIRMACIÓN PERSONALIZADA ================= -->
+    <div id="confirm-modal" class="fixed inset-0 hidden modal-backdrop flex items-center justify-center p-4">
+        <div class="modal-card rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in border border-slate-200">
+            <div class="p-6">
+                <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-1">Confirmar acción</h3>
+                <p id="confirm-message" class="text-sm text-slate-600">¿Estás seguro de continuar?</p>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-100 cursor-pointer">
+                    Cancelar
+                </button>
+                <button id="confirm-action-btn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 cursor-pointer">
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: CONFIGURAR WHATSAPP ================= -->
+    <div id="settings-modal" class="fixed inset-0 hidden modal-backdrop flex items-center justify-center p-4">
+        <div class="modal-card rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in border border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h3 class="text-lg font-bold text-slate-900">Configurar WhatsApp</h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveSettings(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Número de WhatsApp (con código de país)</label>
+                    <input type="text" id="whatsapp-input" required placeholder="Ej: 56912345678"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <p class="text-[11px] text-slate-500 mt-1">Solo dígitos, sin espacios ni símbolos (+).</p>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 cursor-pointer">
+                        Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Claves de almacenamiento local
+        const STORAGE_KEYS = {
+            PRODUCTS: 'catalogo_web_products_v1',
+            CART: 'catalogo_web_cart_v1',
+            CANVA: 'catalogo_web_canva_v1',
+            WHATSAPP: 'catalogo_web_whatsapp_v1'
+        };
+
+        const DEFAULT_WHATSAPP = '56900000000';
+        let memoryWhatsapp = DEFAULT_WHATSAPP;
+
+        function safeGetStorage(key) {
+            try {
+                return window.localStorage.getItem(key);
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function safeSetStorage(key, value) {
+            try {
+                window.localStorage.setItem(key, value);
+                return true;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        function getWhatsAppNumber() {
+            const stored = (safeGetStorage(STORAGE_KEYS.WHATSAPP) || '').replace(/\D/g, '');
+            return stored || memoryWhatsapp || DEFAULT_WHATSAPP;
+        }
+
+        // Categorías exactas acordadas
+        const CATEGORIES = ['Todos', 'Novedades', 'Flores', 'Accesorios', 'Ofertas'];
+
+        // Productos iniciales por categoría
+        const DEFAULT_PRODUCTS = [
+            {
+                id: 'prod-flores-1',
+                name: 'Ramo de Rosas Rojas Premium',
+                price: 28000,
+                category: 'Flores',
+                image: 'https://placehold.co/600x400/fce7f3/9d174d?text=Rosas+Rojas',
+                description: '12 rosas frescas seleccionadas con envoltorio minimalista.'
+            },
+            {
+                id: 'prod-novedades-1',
+                name: 'Caja Sorpresa Edición 2026',
+                price: 34900,
+                category: 'Novedades',
+                image: 'https://placehold.co/600x400/ecfdf5/065f46?text=Novedad+2026',
+                description: 'Selección de temporada lista para regalar o disfrutar.'
+            },
+            {
+                id: 'prod-accesorios-1',
+                name: 'Jarrón Cerámica Mate',
+                price: 16500,
+                category: 'Accesorios',
+                image: 'https://placehold.co/600x400/f1f5f9/0f172a?text=Ceramica+Mate',
+                description: 'Base de cerámica artesanal ideal para flores naturales o secas.'
+            },
+            {
+                id: 'prod-ofertas-1',
+                name: 'Pack Tulipanes + Tarjeta',
+                price: 19900,
+                category: 'Ofertas',
+                image: 'https://placehold.co/600x400/fef3c7/92400e?text=Oferta+Especial',
+                description: 'Promoción especial con dedicatoria personalizada incluida.'
+            }
+        ];
+
+        // Estado de la aplicación
+        let products = [];
+        let cart = [];
+        let activeCategory = 'Todos';
+        let adminMode = false;
+        let pendingConfirmAction = null;
+
+        // Formateador de moneda
+        function formatPrice(value) {
+            const num = Number(value) || 0;
+            return '$' + num.toLocaleString('es-CL');
+        }
+
+        // Notificación Toast
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toast-message');
+            msg.textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2600);
+        }
+
+        // Carga y migración automática ('Hogar' -> 'Flores')
+        function loadState() {
+            try {
+                const rawProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+                if (rawProducts) {
+                    const parsed = JSON.parse(rawProducts);
+                    products = Array.isArray(parsed) ? parsed.map(item => ({
+                        ...item,
+                        category: item.category === 'Hogar' ? 'Flores' : (CATEGORIES.includes(item.category) ? item.category : 'Novedades')
+                    })) : [...DEFAULT_PRODUCTS];
+                } else {
+                    products = [...DEFAULT_PRODUCTS];
+                }
+                saveProducts();
+            } catch (err) {
+                products = [...DEFAULT_PRODUCTS];
+            }
+
+            try {
+                const rawCart = localStorage.getItem(STORAGE_KEYS.CART);
+                cart = rawCart ? JSON.parse(rawCart) : [];
+            } catch (err) {
+                cart = [];
+            }
+
+            const savedCanva = localStorage.getItem(STORAGE_KEYS.CANVA) || '';
+            if (savedCanva) {
+                document.getElementById('canva-url-input').value = savedCanva;
+                applyCanvaEmbed(savedCanva, false);
+            }
+
+            const savedWhatsapp = getWhatsAppNumber();
+            memoryWhatsapp = savedWhatsapp;
+            document.getElementById('whatsapp-input').value = savedWhatsapp;
+        }
+
+        function saveProducts() {
+            localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+        }
+
+        function saveCart() {
+            localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
+        }
+
+        // Pestañas
+        function switchTab(tab) {
+            const secProducts = document.getElementById('section-products');
+            const secCanva = document.getElementById('section-canva');
+            const tabProducts = document.getElementById('tab-products');
+            const tabCanva = document.getElementById('tab-canva');
+
+            if (tab === 'canva') {
+                secProducts.classList.add('hidden');
+                secCanva.classList.remove('hidden');
+                tabCanva.className = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap bg-slate-900 text-white shadow-sm cursor-pointer';
+                tabProducts.className = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer';
+            } else {
+                secCanva.classList.add('hidden');
+                secProducts.classList.remove('hidden');
+                tabProducts.className = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap bg-slate-900 text-white shadow-sm cursor-pointer';
+                tabCanva.className = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 cursor-pointer';
+            }
+            lucide.createIcons();
+        }
+
+        // Modo Administrar
+        function toggleAdminMode() {
+            adminMode = !adminMode;
+            const toolbar = document.getElementById('admin-toolbar');
+            const btn = document.getElementById('admin-toggle-btn');
+            if (adminMode) {
+                toolbar.classList.remove('hidden');
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-950 bg-amber-200 hover:bg-amber-300 transition-colors cursor-pointer';
+            } else {
+                toolbar.classList.add('hidden');
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer';
+            }
+            renderProducts();
+        }
+
+        // Filtros de categoría
+        function renderCategoryFilters() {
+            const container = document.getElementById('category-filters');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const isActive = activeCategory === cat;
+                return `
+                    <button onclick="selectCategory('${cat}')"
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                            isActive
+                                ? 'bg-emerald-600 text-white shadow-sm'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(category) {
+            activeCategory = category;
+            renderCategoryFilters();
+            renderProducts();
+        }
+
+        function resetFilters() {
+            activeCategory = 'Todos';
+            document.getElementById('search-input').value = '';
+            renderCategoryFilters();
+            renderProducts();
+        }
+
+        // Renderizado de tarjetas de productos
+        function renderProducts() {
+            const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+            const filtered = products.filter(p => {
+                const matchCat = activeCategory === 'Todos' || p.category === activeCategory;
+                const matchText = !query ||
+                    (p.name || '').toLowerCase().includes(query) ||
+                    (p.description || '').toLowerCase().includes(query);
+                return matchCat && matchText;
+            });
+
+            const grid = document.getElementById('products-grid');
+            const emptyState = document.getElementById('empty-state');
+            const countText = document.getElementById('products-count');
+
+            countText.textContent = `Mostrando ${filtered.length} ${filtered.length === 1 ? 'producto' : 'productos'}`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(p => {
+                const safeImg = p.image || `https://placehold.co/600x400/f1f5f9/334155?text=${encodeURIComponent(p.name)}`;
+                const adminActions = adminMode ? `
+                    <div class="flex gap-2 mt-3 pt-3 border-t border-slate-100">
+                        <button onclick="openProductModal('${p.id}')" class="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
+                        </button>
+                        <button onclick="requestDeleteProduct('${p.id}')" class="flex-1 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Eliminar
+                        </button>
+                    </div>
+                ` : '';
+
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
+                        <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                            <img src="${safeImg}" alt="${p.name}"
+                                onerror="this.onerror=null;this.src='https://placehold.co/600x400/f1f5f9/334155?text=Producto';"
+                                class="w-full h-full object-cover">
+                            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 text-slate-800 text-[11px] font-semibold shadow-sm">
+                                ${p.category}
+                            </span>
+                        </div>
+                        <div class="p-4 flex flex-col flex-grow">
+                            <h3 class="font-bold text-slate-900 text-base leading-snug">${p.name}</h3>
+                            <p class="text-xs text-slate-500 mt-1 flex-grow">${p.description || 'Sin descripción adicional.'}</p>
+                            <div class="mt-4 flex items-center justify-between gap-2">
+                                <span class="text-lg font-bold text-emerald-700">${formatPrice(p.price)}</span>
+                                <button onclick="addToCart('${p.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition-colors cursor-pointer">
+                                    <i data-lucide="plus" class="w-4 h-4"></i> Agregar
+                                </button>
+                            </div>
+                            ${adminActions}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // Modal Agregar / Editar Producto
+        function openProductModal(productId = null) {
+            const modal = document.getElementById('product-modal');
+            const title = document.getElementById('modal-title');
+            document.getElementById('product-form').reset();
+
+            if (productId) {
+                const prod = products.find(p => p.id === productId);
+                if (!prod) return;
+                title.textContent = 'Editar Producto';
+                document.getElementById('prod-id').value = prod.id;
+                document.getElementById('prod-name').value = prod.name;
+                document.getElementById('prod-price').value = prod.price;
+                document.getElementById('prod-category').value = CATEGORIES.includes(prod.category) && prod.category !== 'Todos' ? prod.category : 'Flores';
+                document.getElementById('prod-image').value = prod.image || '';
+                document.getElementById('prod-desc').value = prod.description || '';
+            } else {
+                title.textContent = 'Agregar Producto';
+                document.getElementById('prod-id').value = '';
+                document.getElementById('prod-category').value = activeCategory !== 'Todos' ? activeCategory : 'Flores';
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeProductModal() {
+            document.getElementById('product-modal').classList.add('hidden');
+        }
+
+        function saveProduct(event) {
+            event.preventDefault();
+            const id = document.getElementById('prod-id').value;
+            const name = document.getElementById('prod-name').value.trim();
+            const price = Number(document.getElementById('prod-price').value) || 0;
+            const category = document.getElementById('prod-category').value;
+            const image = document.getElementById('prod-image').value.trim();
+            const description = document.getElementById('prod-desc').value.trim();
+
+            if (!name) return;
+
+            if (id) {
+                products = products.map(p => p.id === id ? { ...p, name, price, category, image, description } : p);
+                showToast('Producto actualizado');
+            } else {
+                products.unshift({
+                    id: 'prod-' + Date.now(),
+                    name,
+                    price,
+                    category,
+                    image,
+                    description
+                });
+                showToast('Producto agregado');
+            }
+
+            saveProducts();
+            renderProducts();
+            renderManageList();
+            closeProductModal();
+        }
+
+        // Lista de gestión
+        function openManageListModal() {
+            renderManageList();
+            document.getElementById('manage-list-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeManageListModal() {
+            document.getElementById('manage-list-modal').classList.add('hidden');
+        }
+
+        function renderManageList() {
+            const body = document.getElementById('manage-list-body');
+            if (products.length === 0) {
+                body.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">No hay productos en el catálogo.</p>';
+                return;
+            }
+            body.innerHTML = products.map(p => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-white">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-sm text-slate-900 truncate">${p.name}</p>
+                        <p class="text-xs text-slate-500">${p.category} • ${formatPrice(p.price)}</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="closeManageListModal(); openProductModal('${p.id}');" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer">
+                            Editar
+                        </button>
+                        <button onclick="requestDeleteProduct('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer">
+                            Eliminar
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Confirmación personalizada (sin confirm/alert)
+        function openConfirmModal(title, message, actionLabel, callback) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const btn = document.getElementById('confirm-action-btn');
+            btn.textContent = actionLabel;
+            pendingConfirmAction = callback;
+            btn.onclick = () => {
+                if (typeof pendingConfirmAction === 'function') pendingConfirmAction();
+                closeConfirmModal();
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeConfirmModal() {
+            pendingConfirmAction = null;
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function requestDeleteProduct(id) {
+            const prod = products.find(p => p.id === id);
+            const name = prod ? prod.name : 'este producto';
+            openConfirmModal(
+                'Eliminar producto',
+                `¿Deseas eliminar "${name}" del catálogo?`,
+                'Eliminar',
+                () => {
+                    products = products.filter(p => p.id !== id);
+                    cart = cart.filter(item => item.id !== id);
+                    saveProducts();
+                    saveCart();
+                    renderProducts();
+                    renderManageList();
+                    renderCart();
+                    showToast('Producto eliminado');
+                }
+            );
+        }
+
+        function requestClearCatalog() {
+            openConfirmModal(
+                'Vaciar catálogo',
+                'Se eliminarán todos los productos guardados en este navegador. Esta acción no se puede deshacer.',
+                'Vaciar todo',
+                () => {
+                    products = [];
+                    cart = [];
+                    saveProducts();
+                    saveCart();
+                    renderProducts();
+                    renderManageList();
+                    renderCart();
+                    showToast('Catálogo vaciado');
+                }
+            );
+        }
+
+        // Carrito lateral
+        function toggleCart(open) {
+            const overlay = document.getElementById('cart-overlay');
+            const drawer = document.getElementById('cart-drawer');
+            if (open) {
+                renderCart();
+                overlay.classList.remove('hidden');
+                requestAnimationFrame(() => drawer.classList.remove('translate-x-full'));
+            } else {
+                drawer.classList.add('translate-x-full');
+                setTimeout(() => overlay.classList.add('hidden'), 260);
+            }
+        }
+
+        function addToCart(productId) {
+            const prod = products.find(p => p.id === productId);
+            if (!prod) return;
+            const existing = cart.find(item => item.id === productId);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ id: prod.id, name: prod.name, price: Number(prod.price) || 0, qty: 1 });
+            }
+            saveCart();
+            renderCart();
+            showToast(`"${prod.name}" agregado al carrito`);
+        }
+
+        function changeCartQty(productId, delta) {
+            const item = cart.find(i => i.id === productId);
+            if (!item) return;
+            item.qty += delta;
+            if (item.qty <= 0) {
+                cart = cart.filter(i => i.id !== productId);
+            }
+            saveCart();
+            renderCart();
+        }
+
+        function clearCart() {
+            cart = [];
+            saveCart();
+            renderCart();
+            showToast('Carrito vaciado');
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-items');
+            const badge = document.getElementById('cart-badge');
+            const totalQty = cart.reduce((acc, i) => acc + i.qty, 0);
+            const totalPrice = cart.reduce((acc, i) => acc + (i.price * i.qty), 0);
+
+            badge.textContent = totalQty;
+            document.getElementById('cart-subtotal').textContent = formatPrice(totalPrice);
+            document.getElementById('cart-total').textContent = formatPrice(totalPrice);
+
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-14 text-slate-400">
+                        <i data-lucide="shopping-bag" class="w-10 h-10 mx-auto mb-2 opacity-60"></i>
+                        <p class="text-sm font-medium text-slate-600">Tu carrito está vacío</p>
+                        <p class="text-xs mt-1">Agrega productos desde el catálogo para cotizar.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = cart.map(item => `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-slate-900 truncate">${item.name}</p>
+                        <p class="text-xs text-emerald-700 font-medium">${formatPrice(item.price)} c/u</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="changeCartQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100 cursor-pointer">-</button>
+                        <span class="w-6 text-center text-sm font-semibold">${item.qty}</span>
+                        <button onclick="changeCartQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100 cursor-pointer">+</button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function sendWhatsAppCart() {
+            if (cart.length === 0) {
+                showToast('Agrega al menos un producto al carrito');
+                return;
+            }
+            const phone = getWhatsAppNumber();
+            const lines = ['Hola, me gustaría realizar el siguiente pedido:'];
+            let total = 0;
+            cart.forEach(item => {
+                const sub = item.price * item.qty;
+                total += sub;
+                lines.push(`• ${item.qty}x ${item.name} (${formatPrice(sub)})`);
+            });
+            lines.push(`Total estimado: ${formatPrice(total)}`);
+            const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+
+        // Canva Embed (soporta URL o código <iframe> completo)
+        function toggleCanvaInstructions() {
+            document.getElementById('canva-instructions').classList.toggle('hidden');
+        }
+
+        function extractCanvaSrc(rawInput) {
+            const text = (rawInput || '').trim();
+            if (!text) return '';
+            const match = text.match(/src=["']([^"']+)["']/i);
+            return match ? match[1] : text;
+        }
+
+        function updateCanvaEmbed() {
+            const input = document.getElementById('canva-url-input').value;
+            const src = extractCanvaSrc(input);
+            if (!src) {
+                showToast('Pega un enlace o código iframe de Canva');
+                return;
+            }
+            localStorage.setItem(STORAGE_KEYS.CANVA, input.trim());
+            applyCanvaEmbed(src, true);
+        }
+
+        function applyCanvaEmbed(rawOrSrc, notify) {
+            const src = extractCanvaSrc(rawOrSrc);
+            const iframe = document.getElementById('canva-iframe');
+            const placeholder = document.getElementById('canva-placeholder');
+            if (!src) return;
+            iframe.src = src;
+            iframe.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+            if (notify) showToast('Catálogo de Canva cargado');
+        }
+
+        // Configuración WhatsApp
+        function openSettingsModal() {
+            document.getElementById('whatsapp-input').value = getWhatsAppNumber();
+            document.getElementById('settings-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveSettings(event) {
+            event.preventDefault();
+            const input = document.getElementById('whatsapp-input');
+            const clean = (input.value || '').replace(/\D/g, '');
+            if (clean.length < 8) {
+                showToast('Ingresa un número válido con código de país');
+                return;
+            }
+            memoryWhatsapp = clean;
+            input.value = clean;
+            const persisted = safeSetStorage(STORAGE_KEYS.WHATSAPP, clean);
+            closeSettingsModal();
+            showToast(
+                persisted
+                    ? 'Número de WhatsApp guardado'
+                    : 'Guardado en esta sesión (el navegador bloqueó localStorage)'
+            );
+        }
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderCategoryFilters();
+            renderProducts();
+            renderCart();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
